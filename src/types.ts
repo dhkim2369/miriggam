@@ -76,3 +76,11 @@ export interface GuardianStats {
   baseCompletedToday: number;
   restMode: boolean;
 }
+
+export interface LevelUpInfo {
+  fromLevel: number;
+  toLevel: number;
+  fromTitle: string;
+  toTitle: string;
+  evolved: boolean;
+}

@@ -6,6 +6,7 @@ import { FocusScreen } from './components/FocusScreen';
 import { GuardianScreen } from './components/GuardianScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { LeagueScreen } from './components/LeagueScreen';
+import { SplashScreen } from './components/SplashScreen';
 import {
   INITIAL_FRIEND_NEWS,
   INITIAL_GUARDIAN,
@@ -25,15 +26,16 @@ import {
   FriendNewsItem,
   GuardianStats,
   LeagueParticipant,
+  LevelUpInfo,
   Quest,
   ScreenId,
 } from './types';
-
-function getGuardianTitle(level: number): string {
-  if (level >= 8) return '든든 가디언';
-  if (level >= 7) return '반짝 가디언';
-  return '새싹 가디언';
-}
+import { QuestBossState, getQuestBossState } from './utils/bossUtils';
+import {
+  getGuardianStage,
+  getGuardianTitle,
+  getMaxXpForLevel,
+} from './utils/guardianLevel';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('home');
@@ -56,11 +58,29 @@ export default function App() {
   );
   const [friendNews, setFriendNews] =
     useState<FriendNewsItem[]>(INITIAL_FRIEND_NEWS);
-  const [activeQuest, setActiveQuest] = useState<Quest>(INITIAL_QUESTS[0]);
+  const [activeQuest, setActiveQuest] = useState<Quest>(INITIAL_QUESTS[2]);
+  const [completedBossSnapshot, setCompletedBossSnapshot] =
+    useState<QuestBossState | null>(null);
+  const [lastLevelUp, setLastLevelUp] = useState<LevelUpInfo | null>(null);
   const [scrollToTodayQuests, setScrollToTodayQuests] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [isSplashFading, setIsSplashFading] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const todayQuestsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => {
+      setIsSplashFading(true);
+    }, 1250);
+    const hideTimer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, 1500);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   const loadQuests = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -95,12 +115,21 @@ export default function App() {
     }
 
     const allRows = data ?? [];
-    const activeRows = allRows.filter(
-      (q) => q.status === 'todo' || q.status === 'in_progress'
+    const parentIdsWithChildren = new Set(
+      allRows
+        .map((q) => q.parent_quest_id)
+        .filter((id): id is string => Boolean(id))
     );
-    const completedRows = allRows.filter((q) => q.status === 'completed');
+    const activeRows = allRows.filter(
+      (q) =>
+        (q.status === 'todo' || q.status === 'in_progress') &&
+        !parentIdsWithChildren.has(q.id)
+    );
+    const completedRows = allRows.filter(
+      (q) => q.status === 'completed' && !parentIdsWithChildren.has(q.id)
+    );
 
-    setQuests(activeRows);
+    setQuests(allRows);
     setCompletedHistory(completedRows);
 
     if (activeRows.length > 0) {
@@ -133,54 +162,68 @@ export default function App() {
   }, [currentScreen, scrollToTodayQuests]);
 
   const applyQuestCompletionRewards = (quest: Quest) => {
-    setGuardian((prev) => {
-      const nextWeeklyCompleted = prev.weeklyCompleted + 1;
-      let nextXp = prev.xp + quest.early_score;
-      let nextLevel = prev.level;
-      let nextMaxXp = prev.maxXp;
+    const nextWeeklyCompleted = guardian.weeklyCompleted + 1;
+    let nextXp = guardian.xp + quest.early_score;
+    let nextLevel = guardian.level;
+    let nextMaxXp = guardian.maxXp;
 
-      while (nextXp >= nextMaxXp) {
-        nextLevel += 1;
-        nextXp -= nextMaxXp;
-        nextMaxXp += 50;
-      }
+    while (nextXp >= nextMaxXp) {
+      nextXp -= nextMaxXp;
+      nextLevel += 1;
+      nextMaxXp = getMaxXpForLevel(nextLevel);
+    }
 
-      const nextAvgEarly = Number(
-        (
-          (prev.avgEarlyDays * prev.weeklyCompleted +
-            Math.min(2.6, quest.daysUntilDue)) /
-          nextWeeklyCompleted
-        ).toFixed(1)
-      );
+    const nextAvgEarly = Number(
+      (
+        (guardian.avgEarlyDays * guardian.weeklyCompleted +
+          Math.min(2.6, quest.daysUntilDue)) /
+        nextWeeklyCompleted
+      ).toFixed(1)
+    );
 
-      const updated: GuardianStats = {
-        ...prev,
-        level: nextLevel,
-        xp: nextXp,
-        maxXp: nextMaxXp,
-        title: getGuardianTitle(nextLevel),
-        totalScore: prev.totalScore + quest.early_score,
-        weeklyCompleted: nextWeeklyCompleted,
-        avgEarlyDays: nextAvgEarly,
-        weeklyBossDamage: prev.weeklyBossDamage + quest.boss_damage,
-        savedMinutes: prev.savedMinutes + quest.estimated_minutes,
-      };
+    const prevTitle = guardian.title;
+    const nextTitle = getGuardianTitle(nextLevel);
+    const evolved =
+      getGuardianStage(nextLevel) !== getGuardianStage(guardian.level);
 
-      setParticipants((prevList) =>
-        prevList.map((p) =>
-          p.isMe
-            ? {
-                ...p,
-                score: updated.totalScore,
-                level: updated.level,
-                avgEarlyDays: updated.avgEarlyDays,
-              }
-            : p
-        )
-      );
+    if (nextLevel > guardian.level) {
+      setLastLevelUp({
+        fromLevel: guardian.level,
+        toLevel: nextLevel,
+        fromTitle: prevTitle,
+        toTitle: nextTitle,
+        evolved,
+      });
+    } else {
+      setLastLevelUp(null);
+    }
 
-      return updated;
-    });
+    const updated: GuardianStats = {
+      ...guardian,
+      level: nextLevel,
+      xp: nextXp,
+      maxXp: nextMaxXp,
+      title: nextTitle,
+      totalScore: guardian.totalScore + quest.early_score,
+      weeklyCompleted: nextWeeklyCompleted,
+      avgEarlyDays: nextAvgEarly,
+      weeklyBossDamage: guardian.weeklyBossDamage + quest.boss_damage,
+      savedMinutes: guardian.savedMinutes + quest.estimated_minutes,
+    };
+
+    setGuardian(updated);
+    setParticipants((prevList) =>
+      prevList.map((p) =>
+        p.isMe
+          ? {
+              ...p,
+              score: updated.totalScore,
+              level: updated.level,
+              avgEarlyDays: updated.avgEarlyDays,
+            }
+          : p
+      )
+    );
   };
 
   // Requirement 5: Clicking '15분만 먼저 해볼게요' (or quest row) updates status -> in_progress & saves started_at
@@ -255,14 +298,36 @@ export default function App() {
       return null;
     }
 
+    const bossSnapshot = getQuestBossState(quest, quests);
     const completedQuest: Quest = {
       ...quest,
       status: 'completed',
       completed_at: completedAt,
     };
 
-    setQuests((prev) => prev.filter((q) => q.id !== quest.id));
+    if (bossSnapshot.isSplitBoss && bossSnapshot.willDefeatBoss) {
+      void completeQuestInDb(
+        bossSnapshot.bossId,
+        completedAt,
+        useMockFallback
+      );
+    }
+
+    setQuests((prev) =>
+      prev.map((q) => {
+        if (q.id === quest.id) return completedQuest;
+        if (
+          bossSnapshot.isSplitBoss &&
+          bossSnapshot.willDefeatBoss &&
+          q.id === bossSnapshot.bossId
+        ) {
+          return { ...q, status: 'completed', completed_at: completedAt };
+        }
+        return q;
+      })
+    );
     setCompletedHistory((prev) => [completedQuest, ...prev]);
+    setCompletedBossSnapshot(bossSnapshot);
     applyQuestCompletionRewards(completedQuest);
     return completedQuest;
   };
@@ -384,6 +449,7 @@ export default function App() {
 
           {currentScreen === 'create' && (
             <CreateQuestScreen
+              guardianLevel={guardian.level}
               isSubmitting={isMutating}
               errorMessage={errorMessage}
               onBack={() => navigateToHome(false)}
@@ -413,6 +479,8 @@ export default function App() {
           {currentScreen === 'focus' && (
             <FocusScreen
               quest={activeQuest}
+              bossState={getQuestBossState(activeQuest, quests)}
+              guardianLevel={guardian.level}
               isUpdating={isMutating}
               errorMessage={errorMessage}
               onDismissError={() => setErrorMessage(null)}
@@ -425,7 +493,11 @@ export default function App() {
           {currentScreen === 'complete' && (
             <CompleteScreen
               quest={activeQuest}
+              bossState={
+                completedBossSnapshot ?? getQuestBossState(activeQuest, quests)
+              }
               guardian={guardian}
+              levelUpInfo={lastLevelUp}
               onBackHome={() => navigateToHome(false)}
               onNextQuests={() => navigateToHome(true)}
               onViewGuardian={() => setCurrentScreen('guardian')}
@@ -443,6 +515,17 @@ export default function App() {
                 return;
               }
               setCurrentScreen(screen);
+            }}
+          />
+        )}
+
+        {showSplash && (
+          <SplashScreen
+            isFadingOut={isSplashFading}
+            guardianLevel={guardian.level}
+            onSkip={() => {
+              setIsSplashFading(true);
+              window.setTimeout(() => setShowSplash(false), 180);
             }}
           />
         )}

@@ -132,14 +132,16 @@ export function LeagueScreen({
           <div className="flex-1 min-w-0">
             <h2 className="text-[25px] font-bold leading-[1.28] tracking-tight text-[#1E2024]">
               {nextAbove
-                ? `${nextAbove.name}와 ${gapToNext}점\n차이예요`
+                ? `${nextAbove.name}님과\n${gapToNext}점 차이예요`
                 : '이번 주 리그\n1위를 달리고 있어요'}
             </h2>
             <p className="mt-2 text-[13.5px] leading-[1.5] text-[#6B6D72]">
-              15분 미션 하나만 끝내도 다음 순위에 가까워져요.
+              {nextAbove
+                ? '15분 미션 하나만 끝내도 다음 순위에 가까워져요.'
+                : '오늘도 15분 미션으로 1위 자리를 지켜보세요.'}
             </p>
           </div>
-          <GuardianCat size={82} />
+          <GuardianCat size={82} level={me.level} />
         </div>
 
         <button
@@ -331,8 +333,10 @@ export function LeagueScreen({
                   })}
                 </ul>
               ) : (
-                <p className="py-6 text-center text-[13px] text-[#6B6D72]">
-                  검색 결과와 일치하는 친구가 없어요.
+                <p className="py-6 text-center text-[13px] leading-[1.5] text-[#6B6D72]">
+                  아직 찾은 친구가 없어요.
+                  <br />
+                  아래 초대 코드를 보내 같이 시작해 보세요!
                 </p>
               )}
             </div>

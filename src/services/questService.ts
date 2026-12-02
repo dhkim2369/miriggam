@@ -48,6 +48,18 @@ export function mapRowToQuest(row: QuestRow): Quest {
   };
 }
 
+function distributeBossHp(totalHp: number, steps: SubStepDraft[]): number[] {
+  if (steps.length === 0) return [];
+  const totalMinutes = steps.reduce((sum, s) => sum + s.durationMinutes, 0) || 1;
+  const damages = steps.map((s) =>
+    Math.max(10, Math.round((totalHp * (s.durationMinutes / totalMinutes)) / 5) * 5)
+  );
+  const currentSum = damages.reduce((sum, d) => sum + d, 0);
+  const diff = totalHp - currentSum;
+  damages[damages.length - 1] = Math.max(5, damages[damages.length - 1] + diff);
+  return damages;
+}
+
 export async function fetchAllQuests(): Promise<{
   data: Quest[] | null;
   error: string | null;
@@ -71,13 +83,10 @@ export async function fetchAllQuests(): Promise<{
         hint: error.hint,
       });
 
-      const detail = error.code
-        ? `[${error.code}] ${error.message}`
-        : error.message;
-
       return {
         data: null,
-        error: `미션 목록을 불러오지 못했어요. (${detail})`,
+        error:
+          '미션 목록을 불러오지 못했어요. 네트워크나 연결 설정을 확인한 뒤 다시 시도해 주세요.',
         isConnectionFailure: false,
       };
     }
@@ -117,6 +126,8 @@ export async function createQuestInDb(
   error: string | null;
 }> {
   const nowIso = new Date().toISOString();
+  const bossTotalHp = 100;
+  const distributedDamages = distributeBossHp(bossTotalHp, input.subSteps);
 
   if (useMockMode || !isSupabaseConfigured || !supabase) {
     if (!input.splitEnabled) {
@@ -151,7 +162,7 @@ export async function createQuestInDb(
       status: 'todo',
       parent_quest_id: null,
       early_score: input.earlyScore,
-      boss_damage: input.bossDamage,
+      boss_damage: bossTotalHp,
       created_at: nowIso,
       started_at: null,
       completed_at: null,
@@ -163,10 +174,6 @@ export async function createQuestInDb(
         : `${input.title} · ${step.title}`;
       const stepScore =
         Math.round(input.earlyScore / input.subSteps.length / 5) * 5 || 25;
-      const stepDamage = Math.max(
-        10,
-        Math.round(input.bossDamage / input.subSteps.length / 5) * 5
-      );
       return {
         id: `quest-sub-${Date.now()}-${index}`,
         title: stepTitle,
@@ -176,7 +183,7 @@ export async function createQuestInDb(
         status: 'todo',
         parent_quest_id: parentId,
         early_score: stepScore,
-        boss_damage: stepDamage,
+        boss_damage: distributedDamages[index] ?? 25,
         created_at: new Date(Date.now() + index + 1).toISOString(),
         started_at: null,
         completed_at: null,
@@ -222,9 +229,7 @@ export async function createQuestInDb(
         }
         return {
           created: null,
-          error: error
-            ? `새 미션을 등록하지 못했어요. (${error.code ? `[${error.code}] ` : ''}${error.message})`
-            : '새 미션을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
+          error: '새 미션을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
         };
       }
 
@@ -246,7 +251,7 @@ export async function createQuestInDb(
       status: 'todo',
       parent_quest_id: null,
       early_score: input.earlyScore,
-      boss_damage: input.bossDamage,
+      boss_damage: bossTotalHp,
       created_at: nowIso,
       started_at: null,
       completed_at: null,
@@ -269,9 +274,7 @@ export async function createQuestInDb(
       }
       return {
         created: null,
-        error: parentError
-          ? `새 미션을 등록하지 못했어요. (${parentError.code ? `[${parentError.code}] ` : ''}${parentError.message})`
-          : '새 미션을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        error: '새 미션을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
       };
     }
 
@@ -283,10 +286,6 @@ export async function createQuestInDb(
           : `${input.title} · ${step.title}`;
         const stepScore =
           Math.round(input.earlyScore / input.subSteps.length / 5) * 5 || 25;
-        const stepDamage = Math.max(
-          10,
-          Math.round(input.bossDamage / input.subSteps.length / 5) * 5
-        );
         return {
           title: stepTitle,
           deadline: input.deadline,
@@ -295,7 +294,7 @@ export async function createQuestInDb(
           status: 'todo',
           parent_quest_id: parentRow.id,
           early_score: stepScore,
-          boss_damage: stepDamage,
+          boss_damage: distributedDamages[index] ?? 25,
           created_at: new Date(Date.now() + index + 1).toISOString(),
           started_at: null,
           completed_at: null,
@@ -319,9 +318,7 @@ export async function createQuestInDb(
       }
       return {
         created: null,
-        error: childrenError
-          ? `쪼갠 서브 퀘스트를 등록하지 못했어요. (${childrenError.code ? `[${childrenError.code}] ` : ''}${childrenError.message})`
-          : '쪼갠 서브 퀘스트를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        error: '쪼갠 세부 미션을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.',
       };
     }
 
@@ -364,7 +361,7 @@ export async function startQuestInDb(
         hint: error.hint,
       });
       return {
-        error: `미션 시작 상태를 저장하지 못했어요. (${error.code ? `[${error.code}] ` : ''}${error.message})`,
+        error: '미션 시작 상태를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
       };
     }
 
@@ -403,7 +400,7 @@ export async function completeQuestInDb(
         hint: error.hint,
       });
       return {
-        error: `미션 완료 상태를 저장하지 못했어요. (${error.code ? `[${error.code}] ` : ''}${error.message})`,
+        error: '미션 완료 상태를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
       };
     }
 

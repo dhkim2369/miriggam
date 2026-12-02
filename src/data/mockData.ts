@@ -9,13 +9,53 @@ import {
 
 export const INITIAL_QUESTS: Quest[] = [
   {
+    id: 'quest-boss-1',
+    title: '기말 발표 준비',
+    deadline: '2026-12-05',
+    difficulty: '중',
+    estimated_minutes: 60,
+    status: 'in_progress',
+    parent_quest_id: null,
+    early_score: 120,
+    boss_damage: 100,
+    created_at: '2026-12-02T07:30:00.000Z',
+    started_at: '2026-12-02T07:35:00.000Z',
+    completed_at: null,
+    daysUntilDue: 3,
+    subtitle: '마감 3일 전이에요. 쪼갠 미션을 끝낼 때마다 보스 HP가 줄어요.',
+    focusMessage:
+      '완벽하게 끝내지 않아도 괜찮아요.\n오늘은 핵심 흐름만 가볍게 잡아볼게요.',
+    completedMessage: '마감 3일 전에 보스를 완전히 물리쳤어요!',
+    friendsInterested: 2,
+  },
+  {
+    id: 'quest-1-done',
+    title: '기말 발표 준비 · 자료 조사하기',
+    deadline: '2026-12-05',
+    difficulty: '중',
+    estimated_minutes: 20,
+    status: 'completed',
+    parent_quest_id: 'quest-boss-1',
+    early_score: 40,
+    boss_damage: 45,
+    created_at: '2026-12-02T07:31:00.000Z',
+    started_at: '2026-12-02T07:36:00.000Z',
+    completed_at: '2026-12-02T07:55:00.000Z',
+    daysUntilDue: 3,
+    subtitle: '마감 3일 전이에요. 자료를 먼저 모아두었어요.',
+    focusMessage:
+      '완벽하게 끝내지 않아도 괜찮아요.\n오늘은 핵심 흐름만 가볍게 잡아볼게요.',
+    completedMessage: '마감 3일 전에 먼저 끝내서 마음의 여유가 생겼어요.',
+    friendsInterested: 2,
+  },
+  {
     id: 'quest-1',
     title: '발표 자료 목차 작성',
     deadline: '2026-12-05',
     difficulty: '중',
     estimated_minutes: 15,
     status: 'todo',
-    parent_quest_id: null,
+    parent_quest_id: 'quest-boss-1',
     early_score: 40,
     boss_damage: 15,
     created_at: '2026-12-02T08:00:00.000Z',
@@ -71,10 +111,10 @@ export const INITIAL_QUESTS: Quest[] = [
 ];
 
 export const INITIAL_GUARDIAN: GuardianStats = {
-  level: 6,
-  xp: 180,
-  maxXp: 250,
-  title: '새싹 가디언',
+  level: 2,
+  xp: 30,
+  maxXp: 55,
+  title: '아기 냥이',
   totalScore: 390,
   streakDays: 4,
   weeklyCompleted: 7,
@@ -97,7 +137,7 @@ export const INITIAL_LEAGUE_PARTICIPANTS: LeagueParticipant[] = [
   {
     id: 'me',
     name: '나',
-    level: 6,
+    level: 2,
     avgEarlyDays: 1.8,
     score: 390,
     isMe: true,
@@ -180,10 +220,10 @@ export function buildSubStepsForTask(title: string): SubStepDraft[] {
     trimmed.includes('피피티')
   ) {
     return [
-      { id: 'step-1', title: `${trimmed} · 자료 조사하기`, durationMinutes: 20 },
-      { id: 'step-2', title: `${trimmed} · 목차 만들기`, durationMinutes: 15 },
-      { id: 'step-3', title: `${trimmed} · 초안 작성하기`, durationMinutes: 40 },
-      { id: 'step-4', title: `${trimmed} · 최종 점검하기`, durationMinutes: 20 },
+      { id: 'step-1', title: '자료 조사하기', durationMinutes: 20 },
+      { id: 'step-2', title: '목차 만들기', durationMinutes: 15 },
+      { id: 'step-3', title: '초안 작성하기', durationMinutes: 40 },
+      { id: 'step-4', title: '최종 점검하기', durationMinutes: 20 },
     ];
   }
 
@@ -194,9 +234,9 @@ export function buildSubStepsForTask(title: string): SubStepDraft[] {
     trimmed.includes('공부')
   ) {
     return [
-      { id: 'step-1', title: `${trimmed} · 핵심 개념 훑기`, durationMinutes: 15 },
-      { id: 'step-2', title: `${trimmed} · 기본 문제 3개 풀기`, durationMinutes: 20 },
-      { id: 'step-3', title: `${trimmed} · 오답 체크하기`, durationMinutes: 15 },
+      { id: 'step-1', title: '핵심 개념 훑기', durationMinutes: 15 },
+      { id: 'step-2', title: '기본 문제 3개 풀기', durationMinutes: 20 },
+      { id: 'step-3', title: '오답 체크하기', durationMinutes: 15 },
     ];
   }
 
@@ -209,22 +249,22 @@ export function buildSubStepsForTask(title: string): SubStepDraft[] {
     return [
       {
         id: 'step-1',
-        title: `${trimmed} · 주제 및 참고자료 찾기`,
+        title: '주제 및 참고자료 찾기',
         durationMinutes: 20,
       },
-      { id: 'step-2', title: `${trimmed} · 문단 개요 잡기`, durationMinutes: 15 },
-      { id: 'step-3', title: `${trimmed} · 본문 초안 쓰기`, durationMinutes: 30 },
+      { id: 'step-2', title: '문단 개요 잡기', durationMinutes: 15 },
+      { id: 'step-3', title: '본문 초안 쓰기', durationMinutes: 30 },
       {
         id: 'step-4',
-        title: `${trimmed} · 오탈자 마무리 점검`,
+        title: '오탈자 마무리 점검',
         durationMinutes: 15,
       },
     ];
   }
 
   return [
-    { id: 'step-1', title: `${trimmed} · 자료 모으기`, durationMinutes: 15 },
-    { id: 'step-2', title: `${trimmed} · 큰 틀 잡기`, durationMinutes: 15 },
-    { id: 'step-3', title: `${trimmed} · 핵심 부분 먼저 하기`, durationMinutes: 25 },
+    { id: 'step-1', title: '자료 모으기', durationMinutes: 15 },
+    { id: 'step-2', title: '큰 틀 잡기', durationMinutes: 15 },
+    { id: 'step-3', title: '핵심 부분 먼저 하기', durationMinutes: 25 },
   ];
 }

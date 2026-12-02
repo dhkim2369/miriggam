@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, Check } from 'lucide-react';
 import { GuardianStats, Quest } from '../types';
+import { getQuestBossState } from '../utils/bossUtils';
 import { GuardianCat } from './GuardianCat';
 
 interface HomeScreenProps {
@@ -34,8 +35,6 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [showNotifications, setShowNotifications] = useState(false);
 
-  // Exclude parent container quests that have child sub-missions linked via parent_quest_id
-  // and exclude completed missions from the active Home quest list.
   const parentIdsWithChildren = new Set(
     quests.map((q) => q.parent_quest_id).filter((id): id is string => Boolean(id))
   );
@@ -44,6 +43,13 @@ export function HomeScreen({
   );
 
   const recommendedQuest = activeQuests[0];
+  const recommendedBoss = recommendedQuest
+    ? getQuestBossState(recommendedQuest, quests)
+    : null;
+  const recommendedBossHpPercent = recommendedBoss
+    ? Math.round((recommendedBoss.remainingHp / recommendedBoss.totalHp) * 100)
+    : 0;
+
   const completedTodayCount =
     guardian.baseCompletedToday + completedCountThisSession;
   const totalDailyCount = completedTodayCount + activeQuests.length;
@@ -125,9 +131,9 @@ export function HomeScreen({
                 오늘 먼저 할 작은 미션을 정리하는 중이에요.
               </p>
             </div>
-            <GuardianCat size={84} mood="normal" />
+            <GuardianCat size={84} mood="normal" level={guardian.level} />
           </div>
-        ) : recommendedQuest ? (
+        ) : recommendedQuest && recommendedBoss ? (
           <>
             <div
               onClick={() => onStartFocus(recommendedQuest)}
@@ -157,10 +163,29 @@ export function HomeScreen({
                 <GuardianCat
                   size={84}
                   mood={guardian.restMode ? 'rest' : 'normal'}
+                  level={guardian.level}
                 />
               </div>
 
-              <p className="mt-4 text-[12.5px] text-[#6B6D72] tabular-nums">
+              {/* Boss HP Bar tied to the parent quest (Option A) */}
+              {recommendedBoss.isSplitBoss && (
+                <div className="mt-3.5">
+                  <div className="flex items-center justify-between text-[12px] text-[#6B6D72] tabular-nums">
+                    <span>보스 ‘{recommendedBoss.bossTitle}’</span>
+                    <span className="font-medium text-[#3B6291]">
+                      남은 HP {recommendedBoss.remainingHp} / {recommendedBoss.totalHp}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 w-full h-1.5 rounded-full bg-[#E8E0D0] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#3B6291] transition-all duration-300"
+                      style={{ width: `${recommendedBossHpPercent}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <p className="mt-3.5 text-[12.5px] text-[#6B6D72] tabular-nums">
                 예상 {recommendedQuest.estimated_minutes}분 · +{recommendedQuest.early_score}점 · 보스 HP -{recommendedQuest.boss_damage} · 친구 {recommendedQuest.friendsInterested}명 관심
               </p>
             </div>
@@ -198,6 +223,7 @@ export function HomeScreen({
               <GuardianCat
                 size={84}
                 mood={completedCountThisSession > 0 ? 'celebrate' : 'normal'}
+                level={guardian.level}
               />
             </div>
             <button
@@ -213,7 +239,7 @@ export function HomeScreen({
 
       <div className="mx-6 border-t border-[#E8E1D3]" />
 
-      {/* Guardian Progress Row */}
+      {/* SuhoNyang Progress Row */}
       <section
         onClick={onOpenGuardian}
         role="button"
@@ -246,7 +272,7 @@ export function HomeScreen({
 
       <div className="mx-6 border-t border-[#E8E1D3]" />
 
-      {/* Today's Quests */}
+      {/* Today's Missions */}
       <section ref={todayQuestsRef} className="px-6 pt-5 pb-2">
         <div className="flex items-center justify-between mb-1.5">
           <h3 className="text-[16px] font-bold text-[#1E2024]">오늘의 미션</h3>
@@ -257,46 +283,52 @@ export function HomeScreen({
 
         {activeQuests.length > 0 ? (
           <ul className="divide-y divide-[#EDE6D8]">
-            {activeQuests.map((quest) => (
-              <li
-                key={quest.id}
-                className="py-3.5 flex items-center justify-between gap-2.5"
-              >
-                <button
-                  type="button"
-                  onClick={() => onCompleteQuick(quest.id)}
-                  aria-label={`${quest.title} 완료 표시`}
-                  className="w-8 h-8 -ml-1.5 flex items-center justify-center shrink-0 cursor-pointer group"
+            {activeQuests.map((quest) => {
+              const bossState = getQuestBossState(quest, quests);
+              return (
+                <li
+                  key={quest.id}
+                  className="py-3.5 flex items-center justify-between gap-2.5"
                 >
-                  <span
-                    className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${
-                      quest.status === 'in_progress'
-                        ? 'border-[#3B6291] bg-[#EBF2FA] text-[#3B6291]'
-                        : 'border-[#CFC7B7] bg-transparent group-hover:border-[#3B6291]'
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => onCompleteQuick(quest.id)}
+                    aria-label={`${quest.title} 완료 표시`}
+                    className="w-8 h-8 -ml-1.5 flex items-center justify-center shrink-0 cursor-pointer group"
                   >
-                    <Check
-                      size={11}
-                      strokeWidth={2.5}
-                      className="opacity-0 group-hover:opacity-60 transition-opacity"
-                    />
-                  </span>
-                </button>
+                    <span
+                      className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors ${
+                        quest.status === 'in_progress'
+                          ? 'border-[#3B6291] bg-[#EBF2FA] text-[#3B6291]'
+                          : 'border-[#CFC7B7] bg-transparent group-hover:border-[#3B6291]'
+                      }`}
+                    >
+                      <Check
+                        size={11}
+                        strokeWidth={2.5}
+                        className="opacity-0 group-hover:opacity-60 transition-opacity"
+                      />
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => onStartFocus(quest)}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer group"
-                >
-                  <span className="text-[14px] truncate text-[#1E2024] font-medium group-hover:text-[#3B6291] transition-colors">
-                    {quest.title}
-                  </span>
-                  <span className="text-[11.5px] text-[#6B6D72] tabular-nums shrink-0 whitespace-nowrap">
-                    {quest.estimated_minutes}분 · +{quest.early_score}점 · 보스 HP -{quest.boss_damage}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => onStartFocus(quest)}
+                    className="flex-1 min-w-0 text-left cursor-pointer group"
+                  >
+                    <p className="text-[14.5px] leading-snug text-[#1E2024] font-medium group-hover:text-[#3B6291] transition-colors">
+                      {quest.title}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#6B6D72] tabular-nums">
+                      {quest.estimated_minutes}분 · +{quest.early_score}점 ·{' '}
+                      {bossState.isSplitBoss
+                        ? `'${bossState.bossTitle}' HP -${quest.boss_damage}`
+                        : `보스 HP -${quest.boss_damage}`}
+                    </p>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="py-4 text-[13px] text-[#6B6D72]">

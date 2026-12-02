@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Quest } from '../types';
+import { QuestBossState } from '../utils/bossUtils';
 import { GuardianCat } from './GuardianCat';
 
 interface FocusScreenProps {
   quest: Quest;
+  bossState: QuestBossState;
+  guardianLevel?: number;
   isUpdating: boolean;
   errorMessage: string | null;
   onDismissError: () => void;
@@ -15,6 +18,8 @@ interface FocusScreenProps {
 
 export function FocusScreen({
   quest,
+  bossState,
+  guardianLevel = 2,
   isUpdating,
   errorMessage,
   onDismissError,
@@ -112,7 +117,10 @@ export function FocusScreen({
           {quest.focusMessage}
         </p>
         <p className="mt-3 text-[12.5px] text-[#6B6D72] tabular-nums">
-          끝내면 선처리 +{quest.early_score}점 · 보스 HP -{quest.boss_damage}
+          끝내면 선처리 +{quest.early_score}점 ·{' '}
+          {bossState.isSplitBoss
+            ? `‘${bossState.bossTitle}’ 보스 HP ${bossState.remainingHp} → ${bossState.afterCompleteHp}`
+            : `보스 HP -${quest.boss_damage}`}
         </p>
       </section>
 
@@ -136,13 +144,17 @@ export function FocusScreen({
         </div>
 
         <div className="mt-7">
-          <GuardianCat size={86} mood={isRunning ? 'focus' : 'normal'} />
+          <GuardianCat
+            size={86}
+            mood={isRunning ? 'focus' : 'normal'}
+            level={guardianLevel}
+          />
         </div>
 
         <p className="mt-3 text-[13px] text-[#6B6D72]">
           {hasStartedTimer
             ? isRunning
-              ? '조금씩만 해도 충분해요. 끝났다면 완료를 눌러주세요.'
+              ? '조금씩만 해도 충분해요. 다 했다면 아래 ‘완료했어요’를 눌러주세요.'
               : secondsLeft === 0
                 ? '시간이 다 되었어요! 정말 잘했어요.'
                 : '잠시 숨을 고르고 이어서 해볼까요?'
@@ -160,14 +172,14 @@ export function FocusScreen({
               onClick={handleStart}
               className="w-full h-[52px] rounded-full bg-[#A9C9F0] hover:bg-[#97BCEB] disabled:opacity-60 active:scale-[0.99] transition-all text-[15px] font-semibold text-[#1E2024] cursor-pointer"
             >
-              집중 시작하기
+              타이머 켜고 시작하기
             </button>
             <button
               type="button"
               onClick={onBack}
               className="mt-4 py-1.5 px-3 text-[13px] text-[#6B6D72] hover:text-[#1E2024] cursor-pointer"
             >
-              나중에 하기
+              홈으로 돌아가기
             </button>
           </>
         ) : (
@@ -196,7 +208,7 @@ export function FocusScreen({
                 onClick={onBack}
                 className="py-1 px-2 hover:text-[#1E2024] cursor-pointer"
               >
-                나중에 하기
+                홈으로 돌아가기
               </button>
             </div>
           </>

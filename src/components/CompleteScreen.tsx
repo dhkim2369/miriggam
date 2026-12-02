@@ -1,10 +1,13 @@
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { GuardianStats, Quest } from '../types';
+import { GuardianStats, LevelUpInfo, Quest } from '../types';
+import { QuestBossState } from '../utils/bossUtils';
 import { GuardianCat } from './GuardianCat';
 
 interface CompleteScreenProps {
   quest: Quest;
+  bossState: QuestBossState;
   guardian: GuardianStats;
+  levelUpInfo?: LevelUpInfo | null;
   onBackHome: () => void;
   onNextQuests: () => void;
   onViewGuardian: () => void;
@@ -12,11 +15,17 @@ interface CompleteScreenProps {
 
 export function CompleteScreen({
   quest,
+  bossState,
   guardian,
+  levelUpInfo,
   onBackHome,
   onNextQuests,
   onViewGuardian,
 }: CompleteScreenProps) {
+  const afterHpPercent = Math.round(
+    (bossState.afterCompleteHp / bossState.totalHp) * 100
+  );
+
   return (
     <div className="h-full flex flex-col justify-between bg-[#FAF6EE]">
       {/* Top Bar */}
@@ -39,7 +48,11 @@ export function CompleteScreen({
       <section className="px-6 pt-4 text-center">
         <div className="inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#4B7F61]">
           <CheckCircle2 size={15} strokeWidth={2} />
-          <span>미리 끝냈어요</span>
+          <span>
+            {bossState.willDefeatBoss
+              ? '퀘스트 보스 토벌 완료!'
+              : '미리 끝냈어요'}
+          </span>
         </div>
 
         <h1 className="mt-2 text-[26px] font-bold tracking-tight leading-[1.25] text-[#1E2024]">
@@ -52,19 +65,56 @@ export function CompleteScreen({
 
       {/* Center Mascot + Reward Summary */}
       <section className="px-6 flex flex-col items-center text-center my-auto py-4">
-        <GuardianCat size={86} mood="celebrate" />
+        <GuardianCat size={86} mood="celebrate" level={guardian.level} />
 
         <p className="mt-4 text-[14px] font-medium text-[#1E2024]">
-          조금씩 해도 이렇게 쌓여요.
+          {bossState.willDefeatBoss
+            ? `‘${bossState.bossTitle}’ 보스를 완전히 물리쳤어요!`
+            : levelUpInfo
+              ? `Lv.${levelUpInfo.toLevel} ${levelUpInfo.toTitle}으로 한 걸음 자랐어요.`
+              : '조금씩 해도 이렇게 쌓여요.'}
         </p>
+
+        {levelUpInfo && (
+          <p className="mt-1 text-[13px] font-semibold text-[#3B6291] tabular-nums">
+            {levelUpInfo.evolved
+              ? `수호냥 진화! Lv.${levelUpInfo.fromLevel} ${levelUpInfo.fromTitle} → Lv.${levelUpInfo.toLevel} ${levelUpInfo.toTitle}`
+              : `레벨 업! Lv.${levelUpInfo.fromLevel} → Lv.${levelUpInfo.toLevel}`}
+          </p>
+        )}
+
+        {/* Boss HP Progress Drop */}
+        <div className="w-full mt-4">
+          <div className="flex items-center justify-between text-[12px] text-[#6B6D72] tabular-nums">
+            <span>보스 ‘{bossState.bossTitle}’</span>
+            <span
+              className={`font-semibold ${
+                bossState.willDefeatBoss ? 'text-[#4B7F61]' : 'text-[#3B6291]'
+              }`}
+            >
+              HP {bossState.remainingHp} → {bossState.afterCompleteHp} /{' '}
+              {bossState.totalHp}
+            </span>
+          </div>
+          <div className="mt-1.5 w-full h-1.5 rounded-full bg-[#E8E0D0] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                bossState.willDefeatBoss ? 'bg-[#4B7F61]' : 'bg-[#3B6291]'
+              }`}
+              style={{ width: `${afterHpPercent}%` }}
+            />
+          </div>
+        </div>
 
         <div className="w-full border-t border-[#E8E1D3] my-4" />
 
         <p className="text-[13.5px] font-semibold text-[#3B6291] tabular-nums">
-          선처리 +{quest.early_score}점 · 보스 HP -{quest.boss_damage} · {guardian.streakDays}일 연속
+          선처리 +{quest.early_score}점 · 보스 HP -{quest.boss_damage} ·{' '}
+          {guardian.streakDays}일 연속
         </p>
         <p className="mt-1.5 text-[12.5px] text-[#6B6D72] tabular-nums">
-          이번 주 {guardian.weeklyCompleted}개 완료 · 평균 {guardian.avgEarlyDays.toFixed(1)}일 선처리
+          이번 주 {guardian.weeklyCompleted}개 완료 · 평균{' '}
+          {guardian.avgEarlyDays.toFixed(1)}일 선처리
         </p>
       </section>
 

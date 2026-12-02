@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { GuardianStats, Quest } from '../types';
+import { getNextEvolutionHint } from '../utils/guardianLevel';
 import { GuardianCat } from './GuardianCat';
 
 interface GuardianScreenProps {
@@ -19,6 +20,7 @@ export function GuardianScreen({
   const [showSettings, setShowSettings] = useState(false);
 
   const remainingXp = Math.max(0, guardian.maxXp - guardian.xp);
+  const nextEvolutionHint = getNextEvolutionHint(guardian.level);
   const savedHours = Math.floor(guardian.savedMinutes / 60);
   const savedMins = guardian.savedMinutes % 60;
   const savedTimeText = `${savedHours}시간 ${savedMins}분`;
@@ -58,6 +60,7 @@ export function GuardianScreen({
         <GuardianCat
           size={112}
           mood={guardian.restMode ? 'rest' : 'normal'}
+          level={guardian.level}
         />
 
         <p className="mt-3 text-[13px] font-medium text-[#3B6291] tabular-nums">
@@ -69,8 +72,8 @@ export function GuardianScreen({
         </h2>
         <p className="mt-1 text-[13.5px] text-[#6B6D72]">
           {guardian.restMode
-            ? '오늘은 휴식 모드예요. 수호자도 함께 쉬고 있어요.'
-            : '이번 주도 마감 전에 먼저 움직이고 있어요.'}
+            ? '오늘은 휴식 모드예요. 수호냥도 함께 쉬고 있어요.'
+            : nextEvolutionHint ?? '이번 주도 마감 전에 먼저 움직이고 있어요.'}
         </p>
 
         <button
@@ -85,10 +88,10 @@ export function GuardianScreen({
           <div className="mt-4 w-full text-left px-4 py-3.5 rounded-xl bg-[#FFFDF9] border border-[#E6DEC9] space-y-1.5 text-[12.5px] text-[#6B6D72]">
             <p className="font-semibold text-[#1E2024]">이번 주 선처리 요약</p>
             <p className="tabular-nums">
-              월·화·수·목 연속 {guardian.streakDays}일째 마감 전 작은 미션을 끝냈어요.
+              {guardian.streakDays}일 연속으로 마감 전 작은 미션을 끝냈어요.
             </p>
             <p className="tabular-nums">
-              지금 흐름이면 이번 주 보스 HP를 총 -{guardian.weeklyBossDamage + 15}까지 줄일 수 있어요.
+              지금 흐름이면 이번 주 과제 보스 HP를 총 -{guardian.weeklyBossDamage + 15}까지 줄일 수 있어요.
             </p>
           </div>
         )}
@@ -138,7 +141,7 @@ export function GuardianScreen({
           지난주보다 좋아진 점
         </h3>
         <p className="text-[13.5px] font-medium leading-[1.55] text-[#1E2024]">
-          선처리 달성률 +18% · 마감 당일 처리 -2개 · 시작 1.4일 빨라짐
+          선처리율 18% 상승 · 벼락치기 2건 감소 · 시작 1.4일 빨라짐
         </p>
         <p className="mt-1.5 text-[12.5px] leading-[1.55] text-[#6B6D72]">
           지난주보다 마감 직전의 내가 줄었어요. (3일 콤보 · 보스 첫 타격 · 마감 전 클리어)
