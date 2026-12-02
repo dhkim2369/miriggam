@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #FAF6EE;
+    --bg-surface: #FFFDF9;
+    --bg-tab: #FCF9F2;
+    --bg-desktop: #EBE5D9;
+    --text-primary: #1E2024;
+    --text-secondary: #6B6D72;
+    --text-muted: #86878B;
+    --accent-pill: #A9C9F0;
+    --accent-pill-hover: #97BCEB;
+    --accent-blue: #3B6291;
+    --accent-blue-tint: #EBF2FA;
+    --accent-green: #4B7F61;
+    --border-hairline: #E8E1D3;
+    --border-input: #E6DEC9;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-desktop);
+    color: var(--text-primary);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    word-break: keep-all;
+  }
+
+  /* Hide scrollbars inside mobile frame for clean native app feel */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

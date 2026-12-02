@@ -1,0 +1,6 @@
+{
+  "name": "미리깸",
+  "description": "대학생을 위한 미룸 방지 게임형 생산성 퀘스트 웹 앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
